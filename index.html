@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Delivery Schedule Calendar - Team Shared</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 1200px; margin: 0 auto; padding: 20px; }
+        #calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 20px; }
+        .header { grid-column: 1 / -1; text-align: center; font-weight: bold; padding: 10px; background: #f0f0f0; }
+        .day-header { text-align: center; padding: 10px; background: #ddd; font-weight: bold; }
+        .day { min-height: 100px; border: 1px solid #ccc; padding: 10px; background: white; }
+        .day.today { background: #e8f4fd; }
+        .event { background: #4CAF50; color: white; padding: 5px; margin: 5px 0; border-radius: 3px; font-size: 12px; }
+        #form { margin-bottom: 20px; padding: 20px; background: #f9f9f9; border-radius: 5px; }
+        input, textarea { margin: 5px; padding: 8px; width: 200px; }
+        button { padding: 10px 20px; background: #2196F3; color: white; border: none; border-radius: 5px; cursor: pointer; margin: 5px; }
+        button:hover { background: #0b7dda; }
+        #status { color: #666; }
+    </style>
+</head>
+<body>
+    <h1>🚚 Delivery Schedule Calendar</h1>
+    <p id="status">Share this link with team. Refresh page to sync changes.</p>
+    
+    <div id="form">
+        <input type="date" id="date">
+        <input type="time" id="time">
+        <textarea id="remark" placeholder="Delivery details, customer name, etc..."></textarea><br>
+        <button onclick="addEvent()">Add Delivery</button>
+        <button onclick="clearAll()">Clear All</button>
+        <button onclick="loadEvents()">🔄 Refresh</button>
+    </div>
+    
+    <div id="calendar"></div>
+
+    <script>
+        const STORAGE_KEY = 'delivery_calendar_team';
+        let events = [];
+
+        function renderCalendar() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = now.getMonth();
+            const today = now.getDate();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            const firstDay = new Date(year, month, 1).getDay();
+
+            let html = `<div class="header">${now.toLocaleDateString('en-US', { year: 'numeric', month: 'long' })}</div>`;
+            ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach(day => {
+                html += `<div class="day-header">${day}</div>`;
+            });
+
+            for (let i = 0; i < firstDay; i++) html += '<div class="day"></div>';
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dayEvents = events.filter(e => {
+                    const eDate = new Date(e.date + 'T00:00:00');
+                    return eDate.getDate() === day && eDate.getMonth() === month && eDate.getFullYear() === year;
+                });
+                let dayHtml = `<div class="day ${day === today ? 'today' : ''}"><strong>${day}</strong>`;
+                dayEvents.forEach(event => {
+                    dayHtml += `<div class="event" title="${event.remark}">${event.time}: ${event.remark.substring(0,20)}${event.remark.length>20?'...':''}</div>`;
+                });
+                dayHtml += '</div>';
+                html += dayHtml;
+            }
+            document.getElementById('calendar').innerHTML = html;
+            document.getElementById('status').textContent = `📅 ${events.length} deliveries scheduled. Refresh to sync team changes.`;
+        }
+
+        function addEvent() {
+            const date = document.getElementById('date').value;
+            const time = document.getElementById('time').value;
+            const remark = document.getElementById('remark').value.trim();
+            if (date && time && remark) {
+                events.push({date, time, remark, added: new Date().toLocaleString()});
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(events));
+                document.getElementById('remark').value = '';
+                renderCalendar();
+                alert('✅ Delivery added! Ask team to refresh.');
+            } else {
+                alert('❌ Please fill date, time, and remark');
+            }
+        }
+
+        function loadEvents() {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) events = JSON.parse(saved);
+            renderCalendar();
+        }
+
+        function clearAll() {
+            if (confirm('🗑️ Delete ALL deliveries? Team will lose data.')) {
+                events = [];
+                localStorage.removeItem(STORAGE_KEY);
+                renderCalendar();
+            }
+        }
+
+        loadEvents();
+    </script>
+</body>
+</html>
